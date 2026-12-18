@@ -1,11 +1,11 @@
-use crate::legal_moves;
+use crate::legal_moves::{self, bishop_legal_moves, king_legal_moves, knight_legal_moves, pawn_legal_moves, queen_legal_moves, rook_legal_moves};
 
 #[derive(Clone, Copy)]
 pub struct State {
     // byte representation of whole board. White pieces +, Black pieces -
-    board: [i8; 64],
+    pub board: [i8; 64],
     // Boolean dictating which side's turn it is
-    white_turn: bool,
+    pub white_turn: bool,
     // -1 if black has taken out opposing king, 1 if white has, 0 if neither 
     victory_flag: i8,
 }
@@ -155,17 +155,24 @@ impl State {
 
         let mut legal_moves: Vec<[i8; 2]> = Vec::new();
 
-        /* Get the piece positions for the current player and the opposing player */
-        let cur_player:i8 = 1;
-        let opp_player:i8 = 2;
+        for i in 0..64 {
 
-        if !self.white_turn {
-            cur_player = 2;
-            opp_player = 1;
+            let piece = self.board[i as usize];
+            // only consider pieces from current player 
+            if (self.white_turn && piece < 0) || (!self.white_turn && piece > 0) {
+                continue;
+            }
+
+            match piece {
+                -1 | 1 => pawn_legal_moves(self, i, &mut legal_moves),
+                -2 | 2 => rook_legal_moves(self, i, &mut legal_moves),
+                -3 | 3 => knight_legal_moves(self, i, &mut legal_moves), 
+                -4 | 4 => bishop_legal_moves(self, i, &mut legal_moves),
+                -5 | 5 => queen_legal_moves(self, i, &mut legal_moves),
+                -6 | 6 => king_legal_moves(self, i, &mut legal_moves),
+                _ => {}
+            };
         }
-
-
-
         return legal_moves;
     }
 
