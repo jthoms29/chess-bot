@@ -17,7 +17,7 @@ pub struct State {
 // translate int identifiers to unicode characters, indexed with id+6
 const PIECE_DICT: [char; 13] = [
     '♚', '♛', '♝', '♞', '♜', '♟',  
-    ' ',
+    '·', // empty at 0
     '♙', '♖', '♘', '♗', '♕', '♔',
 ];
 
@@ -28,24 +28,25 @@ impl State {
     */
     pub fn to_string(&self) -> String {
         let mut str_rep: String = String::from("   A  B  C  D  E  F  G  H \n");
-        for i in 0..8 {
-            // y axis coordinates are 1-8 from bottom to top
-            str_rep.push_str(&format!("{} ", i8::abs(i-8)));
-            for j in 0..8 {
+        for i in 0..64 {
 
-                if self.white.contains_key(&(j,i)) {
-                    let piece: char = *self.white.get(&(j,i)).expect("Not in hashmap");
-                    str_rep.push_str(&format!(" {} ", piece));
-                }
-                else if self.black.contains_key(&(j,i)) {
-                    let piece: char = *self.black.get(&(j,i)).expect("Not in hashmap");
-                    str_rep.push_str(&format!(" {} ", piece));
-                }
-                else {
-                    str_rep.push_str(" . ");
-                }
+            // number left and right side of board display
+            if i % 8 == 0 {
+                // y axis coordinates are 1-8 from bottom to top
+                str_rep.push_str(&format!("{} ", 8-i/8));
             }
-            str_rep.push_str(&format!(" {}\n", i8::abs(i-8)));
+
+
+            let piece = PIECE_DICT[(self.board[i]+6) as usize];
+            str_rep.push_str(&format!(" {} ", piece));
+
+
+            // number right side of board display, newline as well
+            if i % 8 == 7 {
+                // y axis coordinates are 1-8 from bottom to top
+                str_rep.push_str(&format!("{}\n", 8-i/8));
+            }
+
         }
         str_rep.push_str("   A  B  C  D  E  F  G  H \n");
     return str_rep;
@@ -67,34 +68,7 @@ impl State {
     */
     pub fn new() -> Self {
 
-        let mut new_state: State = Default::default();
-        new_state.black =  HashMap::from([
-            ((0,0), '♜'),
-            ((1,0), '♞'),
-            ((2,0), '♝'),
-            ((3,0), '♛'),
-            ((4,0), '♚'),
-            ((5,0), '♝'),
-            ((6,0), '♞'),
-            ((7,0), '♜'),
-        ]);
-        for i in 0..8 {
-            new_state.black.insert((i, 1), '♟');
-        }
-
-        new_state.white = HashMap::from([
-            ((0,7), '♖'),
-            ((1,7), '♘'),
-            ((2,7), '♗'),
-            ((3,7), '♕'),
-            ((4,7), '♔'),
-            ((5,7), '♗'),
-            ((6,7), '♘'),
-            ((7,7), '♖'),
-        ]);
-        for i in 0..8 {
-            new_state.white.insert((i, 6), '♙');
-        }
+        let mut new_state: State;
 
         new_state.white_turn = true;
         new_state.victory_flag = 0;
