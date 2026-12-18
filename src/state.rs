@@ -3,12 +3,10 @@ use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 use crate::legal_moves;
 
-#[derive(Default)]
+#[derive(Clone, Copy)]
 pub struct State {
-    // Dict mapping white piece location to piece
-    white: HashMap<(i8, i8), char>,
-    // Dict mapping black piece location to piece
-    black: HashMap<(i8, i8), char>,
+    // byte representation of whole board. White pieces +, Black pieces -
+    board: [i8; 64],
     // Boolean dictating which side's turn it is
     white_turn: bool,
     // -1 if black has taken out opposing king, 1 if white has, 0 if neither 
@@ -242,17 +240,6 @@ impl State {
 
 }
 
-impl Clone for State {
-    fn clone(&self) -> Self {
-        let mut new_state: State = State::new();
-        new_state.white = self.white.clone();
-        new_state.black = self.black.clone();
-        new_state.victory_flag = self.victory_flag;
-        new_state.white_turn = self.white_turn;
-
-        return new_state;
-    }
-}
 
 impl Hash for State {
     fn hash<H: Hasher>(&self, s: &mut H) {
