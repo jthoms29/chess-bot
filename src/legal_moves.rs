@@ -34,6 +34,9 @@ const BISHOP_DIRS: [(i8, i8); 4] = [(1, -1), (1, 1), (-1, 1), (-1, -1)];
 // N, NE, E, SE, S, SW, W, NW
 const QUEEN_DIRS: [(i8, i8); 8] = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)];
 
+// all knight landing offsets in clockwise order
+const KNIGHT_DIRS: [(i8, i8); 8] = [(1, -2), (2, -1), (2, 1), (1, 2), (-1, 2), (-2, 1), (-2, -1), (-1, -2)];
+
 /* 
 Compute legal moves a pawn piece at loc can do. Adds them to the passed in legal_moves vector
 */
@@ -87,7 +90,7 @@ pub fn pawn_legal_moves(st: &State, loc:i8, legal_moves:&mut Vec<[i8; 2]>) {
 /* 
 Compute legal moves a rook piece at loc_x,loc_y can do. Adds them to the passed in legal_moves vector
 */
-pub fn generalized_legal_moves(st: &State, loc:i8, dir_array: &[(i8, i8)], legal_moves:&mut Vec<[i8; 2]>) {
+pub fn general_continuous(st: &State, loc:i8, dir_array: &[(i8, i8)], legal_moves:&mut Vec<[i8; 2]>) {
     // rook moves up, right, down, left
     for &(x_dir, y_dir) in dir_array {
         let (mut new_x, mut new_y) = coords!(loc);
@@ -118,112 +121,49 @@ pub fn generalized_legal_moves(st: &State, loc:i8, dir_array: &[(i8, i8)], legal
 
 
 pub fn rook_legal_moves(st: &State, loc: i8, legal_moves:&mut Vec<[i8; 2]>) {
-    generalized_legal_moves(st, loc, &ROOK_DIRS, legal_moves)
+    general_continuous(st, loc, &ROOK_DIRS, legal_moves)
 }
 
 pub fn bishop_legal_moves(st: &State, loc: i8, legal_moves:&mut Vec<[i8; 2]>) {
-    generalized_legal_moves(st, loc, &BISHOP_DIRS, legal_moves)
+    general_continuous(st, loc, &BISHOP_DIRS, legal_moves)
 }
 
 pub fn queen_legal_moves(st: &State, loc: i8, legal_moves:&mut Vec<[i8; 2]>) {
-    generalized_legal_moves(st, loc, &QUEEN_DIRS, legal_moves)
+    general_continuous(st, loc, &QUEEN_DIRS, legal_moves)
 }
 
 
+pub fn general_single(st: &State, loc: i8, dir_array: &[(i8, i8)], legal_moves: &mut Vec<[i8; 2]>) {
+
+    let (x, y) = coords!(loc);
+
+    // can only move one space in each direction
+    for &(x_dir, y_dir) in dir_array {
 
 
-/*
-Computes legal moves for king to take in the current state. Similar to queen function, but without looping - 1 move each direction
-*/
-pub fn king_legal_moves(loc_x:i8, loc_y:i8, cur_player:&HashMap<(i8, i8), char>, legal_moves:&mut HashSet<[i8; 4]>) {
-    // check paths from all 8 directions
-    for i in 0..8 {
-        let new_x = loc_x;
-        let new_y = loc_y;
+        let new_x = x + x_dir;
+        let new_y = y + y_dir;
 
-        // direction from origin. Goes clockwise 0-7
-        let x_dir = match i {
-            // up/down
-            0 | 4 => 0,
-            // upright, right, downright
-            1 | 2 | 3 => 1,
-            // downleft, left, upleft
-            5 | 6 | 7 => -1,
-            //should never be reached
-            _ => 0
-        };
-
-        let y_dir = match i {
-            // right/left
-            2 | 6 => 0,
-            // up, upright, up-left
-            0 | 1 | 7 => -1,
-            // downright, down, downleft
-            3 | 4 | 5 => 1,
-            //should never be reached
-            _ => 0
-        };
-
-        // check if 1 space forward from current position is valid (in bound, no pieces from own side)
-        let new_x = new_x + x_dir;
-        let new_y = new_y + y_dir;
-
-        if in_bound(new_x, new_y) &&
-        !cur_player.contains_key(&(new_x, new_y)) {
-            //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-            legal_moves.insert([loc_x, loc_y, new_x, new_y]);
+        if !in_bounds!(new_x, new_y) {
+            continue;
         }
 
+        let dest = index!(new_x, new_y);
+        let target = st.board[dest as usize];
+
+        // can't move over piece from own side
+        if (target > 0 && st.white_turn) || (target < 0 && !st.white_turn) {
+            continue
+        }
+
+        legal_moves.push([loc, dest]);
     }
 }
 
-/*
-Computes legal moves knight can take in this current state
-*/
-pub fn knight_legal_moves(loc_x:i8, loc_y:i8, cur_player:&HashMap<(i8, i8), char>, legal_moves:&mut HashSet<[i8; 4]>) {
+pub fn king_legal_moves(st: &State, loc: i8, legal_moves :&mut Vec<[i8; 2]>) {
+    general_single(st, loc, &QUEEN_DIRS, legal_moves)
+}
 
-    // the knight has 8 different possible landing points. This match looks confusing
-    // but trust me it gets them all. Combination of two spaces then one
-
-    for i in 0..8 {
-        let new_x = loc_x;
-        let new_y = loc_y;
-
-        // direction from origin. Goes clockwise 0-7
-        let x_dir = match i {
-            // short end goes left
-            0 | 5 => -1,
-            // short end goes right
-            1 | 4  => 1,
-            //long end goes left
-            6 | 7 => -2,
-            //long end goes right
-            2 | 3 => 2,
-            //should never be reached
-            _ => 0
-        };
-
-        let y_dir = match i {
-            // long end goes up
-            0 | 1 => -2,
-            // long end goes down
-            4 | 5 => 2,
-            // short end goes up
-            2 | 7 => -1,
-            // short end goes down
-            3 | 6 => 1,
-            //should never be reached
-            _ => 0
-        };
-
-        // check if landing position is valid (in bound, no pieces from own side)
-        let new_x = new_x + x_dir;
-        let new_y = new_y + y_dir;
-
-        if in_bound(new_x, new_y) &&
-        !cur_player.contains_key(&(new_x, new_y)) {
-            //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-            legal_moves.insert([loc_x, loc_y, new_x, new_y]);
-        }
-    }
+pub fn knight_legal_moves(st: &State, loc: i8, legal_moves: &mut Vec<[i8; 2]>) {
+    general_single(st, loc, &KNIGHT_DIRS, legal_moves)
 }
