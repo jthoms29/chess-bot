@@ -67,37 +67,45 @@ impl State {
     Create a default State struct. All pieces in default position
     */
     pub fn new() -> Self {
+        let mut new_state = Self {
+            board: [0; 64],
+            white_turn: true,
+            victory_flag: 0,
+        };
 
-        let mut new_state: State;
+        // black pieces
+        new_state.board[0..8].copy_from_slice(&[-2, -3, -4, -5, -6, -4, -3, -2]);
+        new_state.board[8..16].fill(-1);
 
-        new_state.white_turn = true;
-        new_state.victory_flag = 0;
-        //new_state.white_turn = false;
-        return new_state;
-
+        // white pieces
+        new_state.board[48..56].fill(1);
+        new_state.board[56..64].copy_from_slice(&[2, 3, 4, 5, 6, 4, 3, 2]);
+    
+        new_state
     }
 
-    pub fn estimate_minimax(&self) -> i16 {
+   
+
+    /*
+     * Estimate value based on current board state
+     */
+    pub fn estimate(&self) -> i16 {
         let mut minimax_val: i16 = 0;
-        for (&_key, value) in &self.white {
+
+        for i in 0..64 {
+            let value = self.board[i];
             match value {
-                '♕' => { minimax_val += 50},
-                '♔' => { minimax_val += 100 },
-                '♖' => { minimax_val += 15 },
-                '♗' => { minimax_val += 10 },
-                '♘' => { minimax_val += 7 },
-                '♙' => { minimax_val += 1 },
-                _   => { () }
-            }
-        }  
-        for (&_key, value) in &self.black {
-            match value {
-                '♛' => { minimax_val -= 50},
-                '♚' => { minimax_val -= 100 },
-                '♜' => { minimax_val -= 15 },
-                '♝' => { minimax_val -= 10 },
-                '♞' => { minimax_val -= 7 },
-                '♟' => { minimax_val -= 1 },
+                5 => { minimax_val += 9 }, // white queen
+                2 => { minimax_val += 5 }, // white rook
+                4 => { minimax_val += 3 }, // white bishop
+                3 => { minimax_val += 3 }, // white knight
+                1 => { minimax_val += 1 }, // white pawn
+
+                -5 => { minimax_val -= 9 }, // black queen
+                -2 => { minimax_val -= 5 }, // black rook
+                -4 => { minimax_val -= 3 }, // black bishop
+                -3 => { minimax_val -= 3 }, // black knight
+                -1 => { minimax_val -= 1 }, // black pawn
                 _   => { () }
             }
         }  
