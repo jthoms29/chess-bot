@@ -1,60 +1,80 @@
-use std::collections::HashSet;
-use std::collections::HashMap;
-/*
-Check if coordinates would put piece out of bounds.
-- true: if in bounds
-- false: if out of bounds 
-*/
-pub fn in_bound(x:i8, y:i8) -> bool {
-    return (x >= 0 && x <= 7) && (y >= 0 && y <= 7);
+
+
+use crate::state::{State};
+
+
+// get (x,y) coordinates from array index
+macro_rules! coords {
+    ($i:expr) => {
+        ($i%8, $i/8)
+    };
+}
+
+// get actual array index from coordinates
+macro_rules! index {
+    ($x:expr, $y:expr) => {
+       (($y) * 8 + ($x)) 
+    };
 }
 
 
+// check if coordinates in bounds of board
+macro_rules! in_bounds {
+    ($x:expr, $y:expr) => {
+        (0..8).contains(&$x) && (0..8).contains(&$y)
+    };
+}
+
+
+
 /* 
-Compute legal moves a pawn piece at loc_x,loc_y can do. Adds them to the passed in legal_moves vector
+Compute legal moves a pawn piece at loc can do. Adds them to the passed in legal_moves vector
 */
-pub fn pawn_legal_moves(white_turn: bool, loc_x:i8, loc_y:i8, cur_player:&HashMap<(i8, i8), char>,
-opp_player:&HashMap<(i8,i8), char>, legal_moves:&mut HashSet<[i8; 4]>) {
+pub fn pawn_legal_moves(st: &State, loc:i8, legal_moves:&mut Vec<[i8; 2]>) {
+
+    // extract x and y coords from loc
+    let (x, y) = coords!(loc);
 
     // white pawns move up(-), black pawns move down(+)
-    let direction: i8 = match white_turn {
-        true => {-1 }
-        false => { 1 }
-    };
+    let direction = if st.white_turn {-1} else {1};
+    let start_row = if st.white_turn {6} else {1};
 
-    // check up/down 
-    if in_bound(loc_x, loc_y+direction) && 
-    !cur_player.contains_key(&(loc_x, loc_y+direction)) && 
-    !opp_player.contains_key(&(loc_x, loc_y+direction)) {
-        let new_y = loc_y+direction;
-        //legal_moves.insert(format!("{loc_x},{loc_y} to {loc_x},{new_y}"));
-        legal_moves.insert([loc_x, loc_y, loc_x, new_y]);
+    let new_y = y + direction;
+
+    // forward movement
+    if !in_bounds!(x, new_y) {
+        return;
+    }
+    let dest = index!(x, new_y);
+
+    if st.board[dest as usize] == 0 {
+        legal_moves.push([loc, dest]);
+
+        // if in start row, can move double
+        if y == start_row {
+            let dest = index!(x, y + direction*2);
+
+            if st.board[dest as usize] == 0 {
+                legal_moves.push([loc, dest]);
+            }
+        }
     }
 
-    // if first move, can move up/down twice
-    if (white_turn && loc_y == 6) || (!white_turn && loc_y == 1) &&
-    !cur_player.contains_key(&(loc_x, loc_y+direction*2)) && 
-    !opp_player.contains_key(&(loc_x, loc_y+direction*2)) {
-        let new_y = loc_y+direction*2;
-        //legal_moves.insert(format!("{loc_x},{loc_y} to {loc_x},{new_y}"));
-        legal_moves.insert([loc_x, loc_y, loc_x, new_y]);
+    // diagonal captures
+    for dx in [-1, 1] {
+        let new_x = x + dx;
+
+        if in_bounds!(new_x, new_y) {
+            let dest = index!(new_x, new_y);
+            let target = st.board[dest as usize];
+
+            if (st.white_turn && target < 0) ||
+            (!st.white_turn && target > 0) {
+                legal_moves.push([loc, dest]);
+            }
+        }
     }
 
-    // check diagonals for opposite team pieces
-    // up/down-left
-    if opp_player.contains_key(&(loc_x-1, loc_y+direction)) {
-        let new_x = loc_x-1;
-        let new_y = loc_y+direction;
-        //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-        legal_moves.insert([loc_x, loc_y, new_x, new_y]);
-    }
-    // up/down-right
-    if opp_player.contains_key(&(loc_x+1, loc_y+direction)) {
-        let new_x = loc_x+1;
-        let new_y = loc_y+direction;
-        //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-        legal_moves.insert([loc_x, loc_y, new_x, new_y]);
-    }
 }
 
 
