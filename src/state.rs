@@ -13,9 +13,16 @@ pub struct State {
     victory_flag: i8,
 }
 
+
+// translate int identifiers to unicode characters, indexed with id+6
+const PIECE_DICT: [char; 13] = [
+    '♚', '♛', '♝', '♞', '♜', '♟',  
+    ' ',
+    '♙', '♖', '♘', '♗', '♕', '♔',
+];
+
+
 impl State {
-
-
     /*
     Generate a string representation of the current state
     */
