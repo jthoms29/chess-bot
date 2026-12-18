@@ -1,6 +1,3 @@
-use std::collections::HashMap;
-use std::collections::HashSet;
-use std::hash::{Hash, Hasher};
 use crate::legal_moves;
 
 #[derive(Clone, Copy)]
@@ -113,146 +110,67 @@ impl State {
     }
 
 
-    pub fn action_to_state(&mut self, action: &[i8; 4]) {
+    /* Apply a legal move to a state
+     * action - array in format [start_pos, end_pos]
+     * precond - move must be legal
+     * return - new state with specified move applied
+     */
+    pub fn action_to_state(&self, action: &[i8; 2]) -> State {
+
+        // create a clone of current state
+        let mut res = self.clone();
 
         // get piece positions from action array
-        let start_x = action[0];
-        let start_y = action[1];
-        let end_x = action[2];
-        let end_y = action[3];
+        let start_pos = action[0] as usize;
+        let end_pos = action[1] as usize;
 
-        // get the current player's hashmap. Mutable borrow, so done in block
-        {
-            let cur_player: &mut HashMap<(i8, i8), char> = match self.white_turn {
-                true => { &mut self.white },
-                false => { &mut self.black },
-            };
+        // move piece from starting position to ending position
+        let my_piece = res.board[start_pos];
+        let prior_resident = res.board[end_pos];
 
-            // move piece from starting position to ending position
-            let piece: char = cur_player.remove(&(start_x, start_y)).expect("piece not in hashmap");
-            cur_player.insert((end_x, end_y), piece);
-        }
+        res.board[end_pos] = my_piece;
+        res.board[start_pos] = 0;
 
-        // second block, check if opposing player has piece in end_pos. Remove if so 
-        {
-            let opp_player: &mut HashMap<(i8, i8), char> = match self.white_turn {
-                false => { &mut self.white },
-                true => { &mut self.black },
-            };
-            //remove if possible
-            let opp_piece = opp_player.remove(&(end_x, end_y));
-            match opp_piece {
-                Some(x) => {
-                    /* If a piece did exist at this spot, check if it was a king and set state's victory flag accordingly */
-                    self.victory_flag = match x {
-                        // white has taken out opposing king
-                        '♚' => 1,
-                        // black has taken out opposing king
-                        '♔' => -1,
-                        // neither has taken out a king, victory flag remains unset
-                        _ => 0
-                    }
-                }
-                // wasn't a king, do nothing
-                _ => (),
-            }
-        }
+
+        // check if prior resident of end space was king. If so, set proper vicory flag
+        res.victory_flag = match prior_resident {
+            // white has taken out opposing king
+            -6 => 1,
+            // black has taken out opposing king
+            6 => -1,
+            // neither king has been taken
+            _ => 0
+        };
         // swap who's turn it is
-        self.white_turn = !self.white_turn;
+        res.white_turn = !res.white_turn;
 
+        res
     }
 
-    /*
-    Creates a copy of this state
-    */
-    pub fn clone(&self) -> Self {
-        let mut new_state: State = State::new();
-        new_state.white = self.white.clone();
-        new_state.black = self.black.clone();
-        new_state.victory_flag = self.victory_flag;
-        new_state.white_turn = self.white_turn;
 
-        return new_state;
-    }
     /*
     Generate a list of legal moves that can be applied to the current state
     */
-    pub fn generate_legal_moves(&self) -> HashSet<[i8; 4]> {
+    pub fn generate_legal_moves(&self) -> Vec<[i8; 2]> {
 
-        let mut legal_moves: HashSet<[i8; 4]> = HashSet::new();
+        let mut legal_moves: Vec<[i8; 2]> = Vec::new();
 
         /* Get the piece positions for the current player and the opposing player */
-        let cur_player = if self.white_turn {
-            &self.white
-        } else {
-            &self.black
-        };
+        let cur_player:i8 = 1;
+        let opp_player:i8 = 2;
 
-        let opp_player = if self.white_turn {
-            &self.black
-        } else {
-            &self.white
-        };
-
-        for (&key, value) in cur_player {
-
-            let loc_x = key.0;
-            let loc_y = key.1;
-
-            // put all legal moves for current board state in legal_moves vector
-            match value {
-                '♛' | '♕' => {
-                    legal_moves::queen_legal_moves(loc_x, loc_y, &cur_player, &opp_player, &mut legal_moves);
-                }
-                '♚' | '♔' => {
-                    legal_moves::king_legal_moves(loc_x, loc_y, &cur_player, &mut legal_moves);
-                },
-                '♜' | '♖' => {
-                    legal_moves::rook_legal_moves(loc_x, loc_y, &cur_player, &opp_player, &mut legal_moves);
-                },
-                '♝' | '♗' => {
-                    legal_moves::bishop_legal_moves(loc_x, loc_y, &cur_player, &opp_player, &mut legal_moves);
-                },
-                '♞' | '♘' => {
-                    legal_moves::knight_legal_moves(loc_x, loc_y, &cur_player, &mut legal_moves);
-                }
-                '♟' | '♙' => {
-                    legal_moves::pawn_legal_moves(self.white_turn, loc_x, loc_y, &cur_player, &opp_player, &mut legal_moves);
-                }
-                _ => ()
-            }
+        if !self.white_turn {
+            cur_player = 2;
+            opp_player = 1;
         }
 
-            return legal_moves;
-    }
 
+
+        return legal_moves;
+    }
 
 }
 
 
-impl Hash for State {
-    fn hash<H: Hasher>(&self, s: &mut H) {
-        let mut items1: Vec<_> = self.white.iter().collect();
-        items1.sort_by_key(|(k,_)| **k);
-        for (k,v) in items1 {
-            k.hash(s);
-            v.hash(s);
-        }
-
-        let mut items2: Vec<_> = self.black.iter().collect();
-        items2.sort_by_key(|(k,_)| **k);
-        for (k,v) in items2 {
-            k.hash(s);
-            v.hash(s);
-        }
-    }
-}
-
-impl PartialEq for State {
-    fn eq(&self, other: &Self) -> bool {
-        self.white == other.white && self.black == other.black
-    }
-}
-impl Eq for State {}
 
 
