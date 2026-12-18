@@ -25,7 +25,14 @@ macro_rules! in_bounds {
     };
 }
 
+// N, E, S, W
+const ROOK_DIRS: [(i8, i8); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
+// NE, SE, SW, NW
+const BISHOP_DIRS: [(i8, i8); 4] = [(1, -1), (1, 1), (-1, 1), (-1, -1)];
+
+// N, NE, E, SE, S, SW, W, NW
+const QUEEN_DIRS: [(i8, i8); 8] = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)];
 
 /* 
 Compute legal moves a pawn piece at loc can do. Adds them to the passed in legal_moves vector
@@ -77,150 +84,52 @@ pub fn pawn_legal_moves(st: &State, loc:i8, legal_moves:&mut Vec<[i8; 2]>) {
 
 }
 
-
 /* 
 Compute legal moves a rook piece at loc_x,loc_y can do. Adds them to the passed in legal_moves vector
 */
-pub fn rook_legal_moves(loc_x:i8, loc_y:i8, cur_player:&HashMap<(i8, i8), char>, opp_player:&HashMap<(i8,i8), char>, legal_moves:&mut HashSet<[i8; 4]>) {
-
-    for i in 0..4 {
-        let mut new_x: i8 = loc_x;
-        let mut new_y: i8 = loc_y;
-
-        let x_dir = match i {
-            // up/down
-            0 | 2 => 0,
-            // right
-            1 => 1,
-            //left
-            3 => -1,
-            _ => 0 //impossible to reach
-        };
-
-        let y_dir = match i {
-            // up
-            0 => -1,
-            // left/right
-            1 | 3 => 0,
-            // down
-            2 => 1,
-            _ => 0 //impossible to reach
-        };
-
+pub fn generalized_legal_moves(st: &State, loc:i8, dir_array: &[(i8, i8)], legal_moves:&mut Vec<[i8; 2]>) {
+    // rook moves up, right, down, left
+    for &(x_dir, y_dir) in dir_array {
+        let (mut new_x, mut new_y) = coords!(loc);
         // check each space from the current direction
         loop {
             new_x += x_dir;
             new_y += y_dir;
-            if in_bound(new_x, new_y) &&
-            !cur_player.contains_key(&(new_x, new_y)) {
-                //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-                legal_moves.insert([loc_x, loc_y, new_x, new_y]);
 
-                // if an opposing player's piece is on this coordinate, we must stop here
-                if opp_player.contains_key(&(new_x, new_y)) { break; }
-            }
-            // no more valid moves possible
-            else {
+            if !in_bounds!(new_x, new_y) {
                 break;
             }
+
+            let dest = index!(new_x, new_y);
+            let target = st.board[dest as usize];
+
+            // can't move over piece from own side
+            if (target > 0 && st.white_turn) || (target < 0 && !st.white_turn) {
+                break
+            }
+
+            legal_moves.push([loc, dest]);
+
+            // if an opposing player's piece is on this coordinate, we must stop here
+            if (target != 0) { break; }
         }
     }
 }
 
 
+pub fn rook_legal_moves(st: &State, loc: i8, legal_moves:&mut Vec<[i8; 2]>) {
+    generalized_legal_moves(st, loc, &ROOK_DIRS, legal_moves)
+}
 
-pub fn bishop_legal_moves(loc_x:i8, loc_y:i8, cur_player:&HashMap<(i8, i8), char>, opp_player:&HashMap<(i8,i8), char>, legal_moves:&mut HashSet<[i8; 4]>) {
+pub fn bishop_legal_moves(st: &State, loc: i8, legal_moves:&mut Vec<[i8; 2]>) {
+    generalized_legal_moves(st, loc, &BISHOP_DIRS, legal_moves)
+}
 
-    // check the four diagonals. The changes to a coordinate for a given direction are decided by x_dir and y_dir
-    for i in 0..4 { 
-        let mut new_x: i8 = loc_x;
-        let mut new_y: i8 = loc_y;
-
-        let x_dir = match i {
-            //left
-            0 | 3 => -1,
-            //right
-            1 | 2 => 1,
-            _ => 0 //impossible to reach
-        };
-
-        let y_dir = match i {
-            //down
-            0 | 2 => 1,
-            //up
-            1 | 3 => -1,
-            _ => 0 //impossible to reach
-        };
-
-        // go through all spaces in the current diagonal until you can't anymore (piece or edge of board)
-        loop {
-            new_x += x_dir;
-            new_y += y_dir;
-
-            if in_bound(new_x, new_y) &&
-            !cur_player.contains_key(&(new_x, new_y)) {
-                //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-                legal_moves.insert([loc_x, loc_y, new_x, new_y]);
-
-                // if an opposing player's piece is on this coordinate, we must stop here
-                if opp_player.contains_key(&(new_x, new_y)) { break; }
-            }
-            // no more valid moves possible
-            else {
-                break;
-            }
-        }
-    }
+pub fn queen_legal_moves(st: &State, loc: i8, legal_moves:&mut Vec<[i8; 2]>) {
+    generalized_legal_moves(st, loc, &QUEEN_DIRS, legal_moves)
 }
 
 
-pub fn queen_legal_moves(loc_x:i8, loc_y:i8, cur_player:&HashMap<(i8, i8), char>, opp_player:&HashMap<(i8,i8), char>, legal_moves:&mut HashSet<[i8; 4]>) {
-    // check paths from all 8 directions
-    for i in 0..8 {
-        let mut new_x = loc_x;
-        let mut new_y = loc_y;
-
-        // direction from origin. Goes clockwise 0-7
-        let x_dir = match i {
-            // up/down
-            0 | 4 => 0,
-            // upright, right, downright
-            1 | 2 | 3 => 1,
-            // downleft, left, upleft
-            5 | 6 | 7 => -1,
-            //should never be reached
-            _ => 0
-        };
-
-        let y_dir = match i {
-            // right/left
-            2 | 6 => 0,
-            // up, upright, up-left
-            0 | 1 | 7 => -1,
-            // downright, down, downleft
-            3 | 4 | 5 => 1,
-            //should never be reached
-            _ => 0
-        };
-        // go through all spaces in the current direction until you can't anymore (piece or edge of board)
-        loop {
-            new_x += x_dir;
-            new_y += y_dir;
-
-            if in_bound(new_x, new_y) &&
-            !cur_player.contains_key(&(new_x, new_y)) {
-                //legal_moves.insert(format!("{loc_x},{loc_y} to {new_x},{new_y}"));
-                legal_moves.insert([loc_x, loc_y, new_x, new_y]);
-                // if an opposing player's piece is on this coordinate, we must stop here
-                if opp_player.contains_key(&(new_x, new_y)) { break; }
-            }
-            // no more valid moves possible
-            else {
-                break;
-            }
-        }
-    }
-}
 
 
 /*
