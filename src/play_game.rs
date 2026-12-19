@@ -1,23 +1,28 @@
-
-use text_io;
 use regex::Regex;
-use std::collections::HashSet;
-use crate::minimax::MinimaxResult;
-use crate::state;
-use crate::minimax;
-use std::{thread, time, io::Write};
+use crate::state::{State};
+use crate::search::{pvs};
+use crate::transposition::TranspositionTable;
+use crate::{index, transposition};
+use std::{thread, time, io::Write, io::stdin, io::stdout};
 /*
  * Get an input from the player. This function ensures that the move the user gives as input is legal
  */
-pub fn get_player_input(legal_moves: &HashSet<[i8; 4]>) -> [i8; 4] {
+pub fn get_player_input(legal_moves: &Vec<[i8; 2]>) -> [i8; 2] {
+
+    let mut input = String::new();
 
     let re = Regex::new("[a-h][1-8] to [a-h][1-8]").unwrap();
     loop {
+        input.clear();
+        
         print!("Input a move: ");
+        stdout().flush().unwrap();
+
         // read until newline, not incluing
-        let input: String = text_io::read!("{}\n");
-        let lower = input.to_lowercase();
+        stdin().read_line(&mut input).unwrap();
+        let lower = input.trim().to_lowercase();
         // make sure input move is valid
+
         if !re.is_match(&lower) {
             println!("Invalid command format. Should to of form 'xy to xy'");
             continue;
@@ -33,51 +38,69 @@ pub fn get_player_input(legal_moves: &HashSet<[i8; 4]>) -> [i8; 4] {
     }
 }
 
-pub fn translate_player_input(input: &String) -> [i8; 4] {
+pub fn translate_player_input(input: &String) -> [i8; 2] {
 
-    let mut action: [i8; 4] = [0; 4];
+    let mut action: [i8; 2] = [0; 2];
     let parts: Vec<char> = input.chars().collect();
 
     // translation of coordinates to piece indices
-    action[0] = (parts[0] as i8) - 97;
-
+    let x1  = (parts[0] as i8) - 97;
     // converting number character to actual number, then 
     // converting to index
-    action[1] = (8 - (parts[1] as i8 - 48)).abs();
+    let y1 = (8 - (parts[1] as i8 - 48)).abs();
 
-    action[2] = (parts[6] as i8) - 97;
-    action[3] = (8 - (parts[7] as i8 - 48)).abs();
+    action[0] = index!(x1, y1);
 
+    let x2 = (parts[6] as i8) - 97;
+    let y2 = (8 - (parts[7] as i8 - 48)).abs();
+
+    action[1] = index!(x2, y2);
 
     return action;
 }
 
 
 
-pub fn player_turn(cur_state: &state::State) -> [i8; 4] {
-    let legal_moves: HashSet<[i8; 4]> = cur_state.generate_legal_moves();
-
+pub fn player_turn(cur_state: &State) -> [i8; 2] {
+    let legal_moves: Vec<[i8; 2]> = cur_state.generate_legal_moves();
     return get_player_input(&legal_moves);
 }
 
-pub fn comp_turn(cur_state: &state::State) -> MinimaxResult {
-    match cur_state.is_white_turn() {
-        false => minimax::search_min(&cur_state, 5),
-        true => minimax::search_max(&cur_state, 5)
-    }
+pub fn comp_turn(cur_state: &State, transposition: &mut TranspositionTable) -> ([i8; 2], usize, usize) {
+    return pvs(cur_state, 15, transposition);
 }
+
+// render loading animation while waiting for search result
+pub fn loading_animation(search: &thread::ScopedJoinHandle<([i8; 2], usize, usize)>) {
+    let animation = ['|', '/', '-', '\\'];
+    let mut i = 0;
+
+    while !search.is_finished() {
+        print!("\rThinking {}", animation[i % 4]);
+        stdout().flush().unwrap();
+        thread::sleep(time::Duration::from_millis(250));
+        i+=1;
+    }
+    print!("\r\n");
+}
+
 
 pub fn play_game() {
     /* Create the initial state */
-    let mut state = state::State::new();
+    let mut state = State::new();
 
+    // create transposition table
+    let mut transposition = TranspositionTable::new();
 
     let player: bool;
 
+    let mut input: String = String::new();
     loop {
         print!("White or black?: ");
-        let mut input: String  = text_io::read!("{}\n");
-        input = input.to_lowercase();
+        stdout().flush().unwrap();
+
+        stdin().read_line(&mut input).unwrap();
+        input = input.trim().to_lowercase();
 
         if input == "white" {
             player = true;
@@ -92,34 +115,39 @@ pub fn play_game() {
     }
 
     while state.victory_check() == 0 {
-        if player == state.is_white_turn() {
+
+        if player == state.white_turn {
+
+            // print representation of current board
             println!("{}", state.to_string());
+
             let action = player_turn(&mut state);
-            state.action_to_state(&action);
+            state = state.action_to_state(&action);
+
+            // print board representation after their curn
             println!("{}", state.to_string());
         }
+
+        // computer turn
         else {
             // need to give searcher thread own copy
             let clone = state.clone();
-            let search_thread = thread::spawn(move || {
-                comp_turn(&clone)
+            let result = thread::scope(|s| { 
+                let search_thread = s.spawn(|| {
+                    comp_turn(&clone, &mut transposition)
+                });
+
+                loading_animation(&search_thread);
+
+                search_thread.join().unwrap()
             });
-            while !search_thread.is_finished() {
-                let animation = ['|', '/', '-', '\\'];
-                for bar in animation {
-                    print!("\rThinking {bar}");
-                    thread::sleep(time::Duration::from_millis(250));
-                    std::io::stdout().flush();
-                }
-            }
-            std::io::stdout().flush();
-            let result = search_thread.join().unwrap();
 
+            state = state.action_to_state(&result.0);
+            println!("Nodes visited: {}, Max depth {}", result.1, result.2);
 
-            println!("\rMinimax value: {}", result.minimax_val);
-            state.action_to_state(&result.action);
         }
     }
+
     if state.victory_check() == 1 {
         println!("White wins.")
     }
