@@ -1,13 +1,14 @@
 use std::time::Duration;
 use std::time::Instant;
 use crate::state::{State};
+use crate::transposition::{TranspositionTable, Bound};
 
 
 /*
  * Perform iterative deepening principle variation search, returns best move it can
  * within given time limit
  */
-pub fn pvs(cur_state: &State, quantum_sec: u64) -> [i8; 2] {
+pub fn pvs(cur_state: &State, quantum_sec: u64, transposition: &TranspositionTable) -> ([i8; 2], usize, usize) {
     // absolute maximum search depth
     const N: usize = 20;
     // triangular pv table
@@ -18,10 +19,12 @@ pub fn pvs(cur_state: &State, quantum_sec: u64) -> [i8; 2] {
     // deadline - 15ms grace period for unwinding recursion
     let deadline = Instant::now() + Duration::from_secs(quantum_sec) - Duration::from_millis(15);
 
+    let mut max_depth: usize = 0;
+    let mut visited: usize = 0;
+
     for i in 0..N {
-        let mut visited: usize = 0;
         let found: bool;
-        (_, found) = pvs_rec(&cur_state, i as i8, 0, -1000, 1000, &mut visited, &mut pv_array, 0, &mut prev_pv, deadline);
+        (_, found) = pvs_rec(&cur_state, i as i8, 0, -4000, 4000, &mut visited, &mut pv_array, 0, &mut prev_pv, deadline, transposition);
 
         // ran out of time. Return current best move
         if !found {
@@ -29,13 +32,15 @@ pub fn pvs(cur_state: &State, quantum_sec: u64) -> [i8; 2] {
         }
         // store first row of pv_table from prev iteration - these are the best moves at each ply
         prev_pv.copy_from_slice(&pv_array[..N]);
+        max_depth = i;
     }
 
-    return prev_pv[0];
+    return (prev_pv[0], visited, max_depth);
 }
 
 pub fn pvs_rec(st: &State, depth: i8, ply: i8, mut alpha: i16, mut beta: i16,
-visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[i8; 2]], deadline: std::time::Instant) -> (i16, bool) {
+visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[i8; 2]], 
+deadline: std::time::Instant, transposition: &TranspositionTable) -> (i16, bool) {
     const N: usize = 20;
 
     *visited+=1;
@@ -55,8 +60,23 @@ visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[
 
     // can't search deeper, return estimate of current board val
     if depth == 0 {
-    return (st.estimate(), true)
+        return (st.estimate(), true)
     }
+
+
+    // first of all, check if this state has already been reached in transposition table
+    if let Some(entry) = transposition.retrieve(st) {
+        if entry.depth >= depth {
+            match entry.bound {
+                Bound::Exact => return (entry.score, true),
+                Bound::Lower if entry.score >= beta => return (entry.score, true),
+                Bound::Upper if entry.score <= alpha => return (entry.score, true)
+                _ => {}
+            }
+        }
+    }
+
+
 
     let mut moves = st.generate_legal_moves();
 
@@ -81,13 +101,13 @@ visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[
 
         // full search for first move
         if i == 0 {
-            (cur_val, completed) = pvs_rec(&res, depth-1, ply+1, -beta, -alpha, visited, pv_array, pv_next, prev_pv, deadline);
+            (cur_val, completed) = pvs_rec(&res, depth-1, ply+1, -beta, -alpha, visited, pv_array, pv_next, prev_pv, deadline, transposition);
             cur_val = -cur_val;
         }
         // null window search for everything else
         else {
 
-            (cur_val, completed) = pvs_rec(&res, depth-1, ply+1,-alpha-1, -alpha, visited, pv_array, pv_next, prev_pv, deadline);
+            (cur_val, completed) = pvs_rec(&res, depth-1, ply+1,-alpha-1, -alpha, visited, pv_array, pv_next, prev_pv, deadline, transposition);
             cur_val = -cur_val;
 
             // timeout
@@ -117,13 +137,8 @@ visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[
             break;
         }
 
-        return (alpha, true);
 
     }
 
-
-
-   
-
-   return (0, true)
+    return (alpha, true);
 }
