@@ -7,7 +7,7 @@ use crate::state::{State};
  * Perform iterative deepening principle variation search, returns best move it can
  * within given time limit
  */
-pub fn pvs(cur_state: &State, quantum_sec: u64) {
+pub fn pvs(cur_state: &State, quantum_sec: u64) -> [i8; 2] {
     // absolute maximum search depth
     const N: usize = 20;
     // triangular pv table
@@ -19,8 +19,19 @@ pub fn pvs(cur_state: &State, quantum_sec: u64) {
     let deadline = Instant::now() + Duration::from_secs(quantum_sec) - Duration::from_millis(15);
 
     for i in 0..N {
-        let visited: usize = 0;
+        let mut visited: usize = 0;
+        let found: bool;
+        (_, found) = pvs_rec(&cur_state, i as i8, 0, -1000, 1000, &mut visited, &mut pv_array, 0, &mut prev_pv, deadline);
+
+        // ran out of time. Return current best move
+        if !found {
+            break;
+        }
+        // store first row of pv_table from prev iteration - these are the best moves at each ply
+        prev_pv.copy_from_slice(&pv_array[..N]);
     }
+
+    return prev_pv[0];
 }
 
 pub fn pvs_rec(st: &State, depth: i8, ply: i8, mut alpha: i16, mut beta: i16,
@@ -37,9 +48,9 @@ visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[
     // check if player has won
     if st.victory_flag != 0 {
         if (st.white_turn && st.victory_flag == 1) || (!st.white_turn && st.victory_flag == -1) {
-            return (200, true)
+            return (2000, true)
         }
-        return (-200, true)
+        return (-2000, true)
     }
 
     // can't search deeper, return estimate of current board val
@@ -66,7 +77,7 @@ visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[
         let res = st.action_to_state(&moves[i]);
 
         let mut cur_val: i16;
-        let completed: bool;
+        let mut completed: bool;
 
         // full search for first move
         if i == 0 {
@@ -97,7 +108,9 @@ visited: &mut usize, pv_array: &mut [[i8; 2]], pv_index: usize, prev_pv: &mut [[
         }
         if cur_val > alpha {
             alpha = cur_val;
-            pv_array[pv_index] =  moves[i]
+            pv_array[pv_index] =  moves[i];
+            // copy next moves from lower level onto this one to get list of best moves to end
+            pv_array.copy_within(pv_next..pv_next + N - ply as usize -1, pv_index+1)
         }
 
         if alpha >= beta {
