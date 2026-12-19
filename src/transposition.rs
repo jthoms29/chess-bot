@@ -3,15 +3,15 @@ use crate::state::State;
 
 const TT_SIZE: usize = 1 << 22;
 
-#[derive(Clone)]
-enum Bound {
+#[derive(Clone, Copy)]
+pub enum Bound {
     Exact,
     Lower,
     Upper,
 }
 
 #[derive(Clone)]
-struct TableEntry {
+pub struct TableEntry {
     hash: u64,
     score: i16,
     depth: i8,
@@ -38,14 +38,53 @@ pub struct TranspositionTable {
 
 impl TranspositionTable {
     pub fn new() -> Self {
-        self {
+        Self {
             entries: vec![TableEntry::EMPTY; TT_SIZE],
+            age: 0,
         }
     }
 
+    
     pub fn insert(&mut self, st: &State, score: i16, depth: i8, bound: Bound, best_move: [i8; 2]) {
+
+        let hsh = hash(st);
+        // index modulo size of table. ONLY WORKS IF TABLE POWER OF 2!
+        let idx = hsh as usize & (self.entries.len() -1); 
+        let entry = &mut self.entries[idx];
+
+        // only replace if new entry at least as deep or newer
+        // want greater remaining depth, means estimated value comes from lower
+        if entry.depth > depth && entry.age == self.age {
+            return;
+        }
+
+        *entry = TableEntry {
+            hash: hsh,
+            score: score,
+            depth: depth,
+            bound: bound,
+            best_move: best_move,
+            age: self.age,
+        };
+    }
+
+
+
+    /*
+     * Retrieve table entry for given state
+     * returns - none if doesn't exist, entry if it does
+     */ 
+    pub fn retrieve(&mut self, st: &State) -> Option<&TableEntry> {
         
-        let idx = hash()
+        let hsh = hash(st);
+        let idx = hsh as usize & (self.entries.len() -1);
+
+        let entry = &self.entries[idx];
+        if entry.hash != hsh {
+            return None;
+        }
+
+        return Some(entry);
     }
 
 }
