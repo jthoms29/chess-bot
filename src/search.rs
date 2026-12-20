@@ -65,7 +65,7 @@ deadline: std::time::Instant, transposition: &mut TranspositionTable) -> (i16, b
     }
 
 
-    let mut priority_move = [-1, 1];
+    let mut priority_move = [-1, -1];
 
     // first of all, check if this state has already been reached in transposition table
     if let Some(entry) = transposition.retrieve(st) {
@@ -97,7 +97,7 @@ deadline: std::time::Instant, transposition: &mut TranspositionTable) -> (i16, b
     // IDS iteration first
     if priority_move != [-1, -1] {
         for i in 0..moves.len() {
-            if moves[i] == prev_pv[ply as usize] {
+            if moves[i] == priority_move {
                 moves.swap(0, i);
                 break;
             }
