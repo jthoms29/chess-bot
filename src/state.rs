@@ -1,4 +1,4 @@
-use crate::legal_moves::{self, bishop_legal_moves, king_legal_moves, knight_legal_moves, pawn_legal_moves, queen_legal_moves, rook_legal_moves};
+use crate::legal_moves::{bishop_legal_moves, king_legal_moves, knight_legal_moves, pawn_legal_moves, queen_legal_moves, rook_legal_moves};
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -7,7 +7,7 @@ pub struct State {
     // Boolean dictating which side's turn it is
     pub white_turn: bool,
     // -1 if black has taken out opposing king, 1 if white has, 0 if neither 
-    victory_flag: i8,
+    pub victory_flag: i8,
 }
 
 
@@ -41,7 +41,7 @@ impl State {
             // number right side of board display, newline as well
             if i % 8 == 7 {
                 // y axis coordinates are 1-8 from bottom to top
-                str_rep.push_str(&format!("{}\n", 8-i/8));
+                str_rep.push_str(&format!(" {}\n", 8-i/8));
             }
 
         }
@@ -105,8 +105,14 @@ impl State {
                 -1 => { minimax_val -= 1 }, // black pawn
                 _   => { () }
             }
-        }  
-        return minimax_val;
+        }
+
+        // negamax, so from perspective of current player
+        return if self.white_turn {
+            minimax_val
+        } else {
+            -minimax_val
+        }
     }
 
 

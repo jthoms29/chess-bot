@@ -2,7 +2,7 @@ use regex::Regex;
 use crate::state::{State};
 use crate::search::{pvs};
 use crate::transposition::TranspositionTable;
-use crate::{index, transposition};
+use crate::{index};
 use std::{thread, time, io::Write, io::stdin, io::stdout};
 /*
  * Get an input from the player. This function ensures that the move the user gives as input is legal

@@ -11,6 +11,7 @@ macro_rules! coords {
 }
 
 // get actual array index from coordinates
+#[macro_export]
 macro_rules! index {
     ($x:expr, $y:expr) => {
        (($y) * 8 + ($x)) 
@@ -114,7 +115,7 @@ pub fn general_continuous(st: &State, loc:i8, dir_array: &[(i8, i8)], legal_move
             legal_moves.push([loc, dest]);
 
             // if an opposing player's piece is on this coordinate, we must stop here
-            if (target != 0) { break; }
+            if target != 0 { break; }
         }
     }
 }

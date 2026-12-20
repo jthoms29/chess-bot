@@ -12,12 +12,12 @@ pub enum Bound {
 
 #[derive(Clone)]
 pub struct TableEntry {
-    hash: u64,
-    score: i16,
-    depth: i8,
-    bound: Bound,
-    best_move: [i8; 2],
-    age: u16,
+    pub hash: u64,
+    pub score: i16,
+    pub depth: i8,
+    pub bound: Bound,
+    pub best_move: [i8; 2],
+    pub age: u16,
 }
 
 impl TableEntry {
@@ -33,7 +33,7 @@ impl TableEntry {
 
 pub struct TranspositionTable {
     entries: Vec<TableEntry>,
-    age: u16,
+    pub age: u16,
 }
 
 impl TranspositionTable {
